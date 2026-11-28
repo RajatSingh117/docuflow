@@ -1,19 +1,38 @@
-# M5 — Reports Verification & Analytics Auditing
+# M5 - Reports & Analytics
 
-## Responsibilities & Scope
-The M5 team member is responsible for verifying the accuracy of generated Excel and PDF reports against approved database records, and auditing the KPI formulas and analytics calculations.
+Role: verify the reporting system, check report accuracy, and evaluate analytics.
+Scope: work done only inside this folder. No changes to app/.
+Data: synthetic sample files only (5 documents: PDF x2, CSV, XLSX, PNG).
 
-### Core Deliverables
-1. `report_test_cases.xlsx`: Verification checklist for formatting, headers, frozen panes, formulas, and data fidelity.
-2. `sample_expected_reports/`: Reference PDFs and Excel workbooks for visual comparison.
-3. `kpi_analysis.md`: Audit of KPI calculation logic across:
-   - Successful Processing Rate (%)
-   - Average Processing Time
-   - Job Failure Rate (%)
-   - Report Correctness Rate (%)
-4. `report_testing_results.md`: Detailed validation logs for exported reports.
+## Files
+| File | Purpose |
+|---|---|
+| kpi_definitions.md | 10 KPIs with formula, purpose, data source |
+| report_test_cases.xlsx | 22 test cases for PDF and Excel reports |
+| report_accuracy_analysis.md | Reports compared with application data |
+| analytics_evaluation.md | Review of dashboard and analytics charts |
+| improvement_suggestions.md | Proposed reports, KPIs and fixes |
+| sample_reports/ | 1 Excel and 2 PDF reports generated from the app |
 
-### Submission Instructions
-1. Branch from `main`: `git checkout -b feature/m5-reports-analytics`.
-2. Keep sample reports and audits within `team_contributions/M5_reports_analytics/`.
-3. Submit PR for M1 review.
+## Method
+1. Ran DocuFlow locally and seeded synthetic data.
+2. Approved extracted records and generated Excel and PDF reports.
+3. Compared report values with the review pages and dashboard.
+4. Checked dashboard and analytics numbers against the data.
+
+## Main findings
+- Business values (invoice numbers, dates, totals, emails, company names)
+  in reports match the application for JOB-1 and JOB-2.
+- Confidence in PDFs (95%) differs from the app (100%) for JOB-2.
+- Tax Amount and Phone are in the app but not in reports.
+- Reports show pipeline "auto" instead of the real pipeline.
+- JOB-1 invoice number was extracted as "Acme" and still marked VALID.
+- "Extraction Accuracy 100%" measures validation passes, not true accuracy.
+- Success rate excludes jobs waiting for review.
+
+## Notes
+- kpi_analysis.md and report_testing_results.md were already in this
+  folder before this work. They reference a job (JOB-SAMPLE-01) that does
+  not exist in the app, so their results were not verified here.
+- Not yet tested: empty-data report, failed-job report, download
+  permissions by role, formula checks in analytics_service.py.
