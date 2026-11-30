@@ -1,0 +1,64 @@
+d# UI Verification – DocuFlow Web App (M4)
+
+The probe script tests the code directly. This file records what the **real web application** shows for the same synthetic data, so the results can be checked by eye.
+
+- **Files uploaded:** `sample_invalid_data/invalid_invoices.csv` (8 rows → `#JOB-4`) and `sample_invalid_data/header_only.csv` (→ `#JOB-5`)
+- **Screen:** Review & Approvals → "Review Extracted Records"
+- **Run on:** the M4 machine 
+- **Result in one line:** every prediction made from the code was confirmed on screen (sections 1 and 3).
+
+## 1. Predicted (probe script) vs seen in the UI – `invalid_invoices.csv`
+
+| Row | Scenario | Predicted record status | Seen in the UI | Match |
+|---|---|---|---|---|
+| 1 | Clean row (control) | VALID | VALID | Yes |
+| 2 | Blank invoice number | VALID (stored as `nan`) | VALID – Invoice Number shows `nan` with the message "Unique invoice identifier." | Yes |
+| 3 | Impossible date `2026-02-30` | VALID | VALID – Invoice Date `2026-02-30` shows "Standard ISO 8601 date." | Yes |
+| 4 | Negative total −250 | INVALID (+ cascading tax error) | INVALID – Total flagged, and Tax flagged "exceeds Total Amount (-250.0)" | Yes |
+| 5 | Email `not-an-email` | INVALID | INVALID – "Malformed email address format" | Yes |
+| 6 | Tax 150 > total 100 | INVALID | INVALID – Tax flagged | Yes |
+| 7 | Due date before invoice date | INVALID | INVALID (record header) – **but every field shows VALID, see O-1** | Yes |
+| 8 | Same invoice number as row 1 | WARNING | WARNING – "already exists in another extracted record" | Yes |
+
+All 8 record statuses agree with the script results. Findings F-01, F-03, F-05 and F-13 are visible on screen.
+
+## 2. Observations from the screen
+
+| ID | What the screen shows | Why it matters | Related |
+|---|---|---|---|
+| O-1 | **Record #7 is labelled INVALID, but all six of its fields show VALID** and no diagnostic explains the problem. The Due Date row says "Standard ISO 8601 date." although the due date is earlier than the invoice date. | A reviewer cannot tell *why* the record is invalid or which field to fix. This is the field-state defect (first outcome stored instead of the worst) seen from the user's side. | F-05, test C-10, EX-FLD-01 |
+| O-2 | **Record #2 shows `nan` as the invoice number, marked VALID, with the message "Unique invoice identifier."** | The interface itself tells the reviewer that a missing invoice number is fine. | F-01, tests C-05, C-13 |
+| O-3 | **Record #3 shows the date `2026-02-30` marked VALID** ("Standard ISO 8601 date."). | A date that does not exist is presented as valid. | F-03, tests A-22, D-08 |
+| O-4 | **Confidence is 100.0 % for every CSV field**, including the `nan` value and the impossible date. | For structured files the confidence score says nothing about correctness, so a "low confidence → needs review" rule (PR-CONF-01) would not help CSV or Excel input. | PR-CONF-01, BR-07 |
+| O-5 | **The "Raw Value" column shows the number after conversion** (`1250.0`, `125.0`), not the text in the file (`1250.00`, `125.00`). | The original text is not preserved, which weakens traceability when a reviewer compares the screen with the source file. | BR-11 |
+| O-6 | **Record #7 shows INVALID and ✓ APPROVED.** After "Approve All Records & Complete Job", records #1, #2, #3 and #7 all show ✓ APPROVED. The confirmation dialog asks only "Approve all records and mark this job COMPLETED?" and does not mention invalid records. | The bulk button approves INVALID records. The single-record button always sends `force_override: false` (`app/templates/review/detail.html`, line 192), which the server blocks for INVALID records, so this approval can only have come from the bulk button. The UI has no way to give an override. | F-13, tests G-05, G-06, EX-APPR-01 |
+| O-7 | **Diagnostic text is red for VALID fields** ("Unique invoice identifier.", "Standard ISO 8601 date.") but green for "Passes validation". | Cosmetic, but it makes valid rows look like errors. | – |
+| O-8 | **`header_only.csv` (JOB-5) creates a record** with `Date = ", email, total"` (WARNING), `Total Amount = ","` (INVALID) and `Currency = USD` (VALID, 92 % confidence). The record is INVALID and "PENDING APPROVAL". | A file with no data rows produces a meaningless record instead of a clear "no data" message. The values are fragments of the header line. | F-08, tests C-08, D-09 |
+| O-9 | **JOB-5 (the header-only file) is COMPLETED, and its INVALID record is ✓ APPROVED.** The job now offers an **Export Reports** button (it only opens the Generated Reports page; nothing is exported until a report is generated there). | The bulk approval completed a job whose only record is meaningless data, and the interface now offers to build reports from it (the confirmation dialog says "Reports will be generated from approved records"). What the exported report contains has not been checked yet (section 3, check 6). | F-13, F-08, tests G-06, C-08 |
+| O-10 | **Generated reports contain every record of the job, not only approved ones.** The dialog says "Reports will be generated from approved records" and the generator's docstring says "from approved job records", but both `excel_generator.py` and `pdf_generator.py` loop over all `job.extracted_records` with no approval check. Checked by running both generators in a temporary folder on `invalid_invoices.csv` with **no record approved** (job status NEEDS_REVIEW): the Excel report lists all 8 records and the PDF mentions all of them. The same was seen in the app: the PDF generated for JOB-5 (by the Processing Manager) lists the INVALID placeholder record (screenshot 08). Records 4 to 7 appear with the status INVALID, record 8 with WARNING, and records 2 and 3 (blank invoice number, impossible date) as VALID. | A report can mix approved, unapproved and invalid records, and the screen text promises something different. The status column does mark the invalid rows, so the data is flagged but not excluded. | F-13, tests C-05, A-22 |
+| O-11 | **The PDF report says "Verified and certified under DocuFlow Document Processing Platform."** in its summary line, and describes itself as an "audit sign-off", even when the only record is INVALID (JOB-5: Date `, email, total`, Total Amount `USD ,`, status INVALID, confidence 97 %). The sentence is fixed text in `app/report_generators/pdf_generator.py` (line 157), printed on every report whatever the data. | Someone who reads only the footer could take a report built from invalid data as certified. | F-13, F-08 |
+
+## 3. UI checks
+
+| # | Action | Expected (from the script) | Result seen in the UI |
+|---|---|---|---|
+| 1 | Upload `header_only.csv` and process it | A placeholder record with `date=", email, total"` is created (F-08) | **Confirmed** – JOB-5 shows exactly that record (O-8) |
+| 2 | Upload `invalid_invoices.csv` a second time, unchanged | Rejected as a duplicate, naming the first file (test U-02) | **Confirmed** – the red message reads "Duplicate document detected. This file has already been uploaded as 'invalid_invoices.csv' (Document #4)." |
+| 3 | Click **Approve All Records & Complete Job** on JOB-4 while records #4–#7 are INVALID | INVALID records become approved (F-13, test G-06) | **Confirmed** – Record #7 (INVALID) shows ✓ APPROVED (O-6) |
+| 4 | On record #4 (negative total), click **Edit** and enter a valid value | The app re-validates the record and it becomes VALID (test G-01) | **Confirmed** – record #4 changed to VALID after the correction |
+| 5 | **Generate** a report for JOB-5: sidebar **Generated Reports** → **Generate New Report** → select `#JOB-5` → format Excel or PDF → Generate → **Download**, then open the file | The report lists the INVALID placeholder record (`Date = ", email, total"`) with the status INVALID (F-13, F-08). The file is also saved in the repo's `storage/reports/` folder, which git ignores | **Confirmed** – the PDF for JOB-5 lists record 1 with Date `, email, total`, Total Amount `USD ,`, status INVALID, and ends with "Verified and certified…" (O-10, O-11) |
+
+
+## 4. Screenshots
+All screenshots are in the `ui_screenshots/` folder.
+
+| File | Shows |
+|---|---|
+| `01_record1_clean_valid_approved.png` | Record #1: clean control row, `Review Job #JOB-4` |
+| `02_record2_blank_invoice_nan_valid.png` | Record #2: `nan` invoice number, VALID, approved (O-2) |
+| `03_record3_impossible_date_valid.png` | Record #3: `2026-02-30` marked VALID (O-3) |
+| `04_record7_invalid_all_fields_valid_approved.png` | Record #7: INVALID and approved, all fields VALID (O-1, O-6) |
+| `05_header_only_placeholder_record.png` | JOB-5: record created from a header-only file (O-8) |
+| `06_duplicate_upload_rejected.png` | Duplicate upload rejected, names Document #4 |
+| `07_header_only_job_completed_invalid_approved.png` | JOB-5: status COMPLETED, INVALID record approved, Export Reports offered (O-9) |
+| `08_generated_pdf_report_invalid_record_certified.png` | PDF report for JOB-5: INVALID record listed, footer says "Verified and certified" (O-10, O-11) |

@@ -1,0 +1,9 @@
+invoice_number,invoice_date,due_date,email,total_amount,tax_amount
+INV-UI-001,2026-04-01,2026-04-30,billing@company.com,1250.00,125.00
+,2026-04-01,2026-04-30,billing@company.com,500.00,50.00
+INV-UI-003,2026-02-30,2026-03-30,billing@company.com,500.00,50.00
+INV-UI-004,2026-04-01,2026-04-30,billing@company.com,-250.00,25.00
+INV-UI-005,2026-04-01,2026-04-30,not-an-email,500.00,50.00
+INV-UI-006,2026-04-01,2026-04-30,billing@company.com,100.00,150.00
+INV-UI-007,2026-04-15,2026-04-01,billing@company.com,500.00,50.00
+INV-UI-001,2026-04-02,2026-05-02,billing@company.com,900.00,90.00
