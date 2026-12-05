@@ -1,21 +1,32 @@
-# M2 — Testing & Quality Assurance
+# M2 – Testing & Quality Assurance
 
-## Responsibilities & Scope
-The M2 team member is responsible for end-to-end testing, quality assurance, defect reporting, and test coverage tracking for the DocuFlow platform.
+## Contribution
+This folder contains the M2 test plan, test cases, defect report, execution summary, and edge-case record for DocuFlow.
 
-### Core Deliverables
-1. `test_cases.xlsx`: Comprehensive test case spreadsheet covering:
-   - Authentication & Role-Based Access Control (Admin, Processing Manager, Viewer).
-   - Document upload validation (supported formats, corrupt files, size limits, duplicate checksums).
-   - Extraction pipelines (PDF, OCR, CSV, Excel).
-   - Data validation rules (required fields, format checks, consistency).
-   - Review and manual approval workflows.
-   - Report generation and authorization checks.
-2. `bug_reports.md`: Documented defect logs with reproduction steps, severity, and status.
-3. `test_results.md`: Formal test execution summaries and pass rate logs.
+## Environment
+Windows; Python 3.13.14; virtual environment; dependencies from `requirements.txt`; SQLite; FastAPI/Uvicorn; branch `feature/m2-testing`.
 
-### Submission Instructions
-1. Fork or branch from `main`: `git checkout -b feature/m2-testing-qa`.
-2. Keep all testing artifacts, matrices, and defect reports within `team_contributions/M2_testing/`.
-3. Do not modify core application files in `app/` without M1 approval.
-4. Submit a Pull Request targeting `main` with detailed notes on tests executed.
+## Work completed
+- Installed dependencies, initialized the local database, and started the application.
+- `pytest tests/ -v`: 86 passed, 0 failed.
+- `pytest -v`: collection blocked by an import error in `team_contributions/M3_ocr_evaluation/tests/test_m3_evaluation.py`; it imports `extract` from `app.processors`, where that name is not exported.
+- Manually checked Admin, Processing Manager, and Viewer login/dashboard navigation.
+- Uploaded a PDF and observed successful processing to `NEEDS_REVIEW`.
+- Corrected visible company/date fields in a tested offer-letter record.
+- The offer-letter record remained `MISSING`; individual approval was blocked.
+- Some company/date values were inaccurate in the tested offer-letter extraction.
+- Inspected related source code; no files under `app/` were modified.
+
+## Findings
+1. Invoice-specific mandatory validation affected the tested non-invoice offer letter.
+2. Some offer-letter company/date values were extracted inaccurately.
+3. Bulk approval code review raised a possible validation-guard inconsistency; not confirmed at runtime.
+
+These findings apply to the tested sample and inspected paths, not necessarily every non-invoice document.
+
+## Run focused tests
+```powershell
+pytest tests/ -v
+```
+
+Use synthetic/public samples for further tests. Do not commit `.env`, databases, credentials, original personal documents, or screenshots exposing personal data. Unexecuted tests are marked NOT RUN in the test records.
